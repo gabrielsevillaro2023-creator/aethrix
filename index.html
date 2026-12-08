@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Aethrix</title>
+<style>
+:root{--bg:#0e0d14;--panel:#191724;--line:#2d2a3d;--text:#eeebf8;--mute:#9b96b2;--acc:#8b6cf6;--me:#33295f}
+*{box-sizing:border-box}
+html,body{height:100%;height:100dvh;margin:0;overflow:hidden}
+body{background:var(--bg);color:var(--text);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:flex;flex-direction:column}
+button,select{font:inherit;color:inherit;cursor:pointer}
+button:disabled{opacity:.45}
+header{display:flex;align-items:center;gap:6px;padding:10px 10px;padding-top:calc(10px + env(safe-area-inset-top));background:var(--panel);border-bottom:1px solid var(--line)}
+header b{flex:1;font-size:18px;letter-spacing:.5px}
+.ic{background:none;border:1px solid var(--line);border-radius:10px;padding:6px 9px;font-size:14px}
+#log{flex:1;overflow-y:auto;padding:14px 10px;display:flex;flex-direction:column;gap:10px}
+.m{max-width:88%;padding:10px 12px;border-radius:16px;white-space:pre-wrap;overflow-wrap:anywhere;flex-shrink:0}
+.ai{align-self:flex-start;background:var(--panel);border:1px solid var(--line)}
+.me{align-self:flex-end;background:var(--me)}
+.err{color:#ff8a8a}
+.m img,.m video{display:block;max-width:100%;border-radius:10px;margin-top:6px}
+.m a{color:#b9a8ff;font-size:13px}
+.hint{margin:auto;text-align:center;color:var(--mute)}
+#bar{background:var(--panel);border-top:1px solid var(--line);padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
+#modes{display:flex;gap:6px;margin-bottom:8px}
+#modes button{flex:1;background:none;border:1px solid var(--line);border-radius:20px;padding:5px}
+#modes button.on{background:var(--acc);border-color:var(--acc)}
+#att{font-size:13px;color:var(--mute);margin-bottom:6px;display:none}
+form{display:flex;gap:6px;align-items:flex-end}
+textarea,input,select{border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:12px;padding:10px;font:inherit;width:100%}
+#in{flex:1;min-width:0;resize:none;max-height:130px}
+#send,.pri{background:var(--acc)!important;border:0;border-radius:12px;padding:10px 14px;font-weight:600}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;z-index:5;padding:12px}
+.ov.on{display:flex}
+#lock{background:var(--bg);z-index:10}
+.box{width:100%;max-width:480px;max-height:100%;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px}
+.box h2{margin:0 0 8px;font-size:20px}
+label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
+.row{display:flex;gap:8px;margin-top:14px}
+.row button{flex:1;padding:10px;border-radius:10px;border:1px solid var(--line);background:none}
+.item{display:flex;gap:6px;margin-top:6px}
+.item button{background:none;border:1px solid var(--line);border-radius:10px;padding:9px}
+.item .o{flex:1;text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.note{font-size:13px;color:var(--mute)}
+</style>
+</head>
+<body>
+<header><b>✦ Aethrix</b>
+<button class="ic" id="bNew">Nuevo</button><button class="ic" id="bHist">Historial</button><button class="ic" id="bCfg">Ajustes</button><button class="ic" id="bLock" aria-label="Bloquear">🔒</button></header>
+<main id="log"></main>
+<div id="bar">
+  <div id="modes"><button data-m="chat" class="on">Chat</button><button data-m="img">Crear imagen</button><button data-m="vid">Crear video</button></div>
+  <div id="att"></div>
+  <div id="warn" role="status" style="color:#ffb86b;font-size:13px;margin-bottom:6px"></div>
+  <form id="f">
+    <button type="button" class="ic" id="bAtt" aria-label="Adjuntar">📎</button>
+    <textarea id="in" rows="1" placeholder="Escríbele a Aethrix…"></textarea>
+    <button id="send" type="button">➤</button>
+  </form>
+  <input type="file" id="file" accept="image/*,video/*" multiple hidden>
+</div>
+
+<div class="ov on" id="lock"><div class="box">
+  <h2>✦ Aethrix</h2>
+  <div class="note" id="lockMsg">Cargando…</div>
+  <label>Contraseña (mínimo 6 caracteres)</label><input type="password" id="pw">
+  <div class="row"><button class="pri" id="unlock">Entrar</button></div>
+</div></div>
+
+<div class="ov" id="hist"><div class="box"><h2>Historial</h2><div id="list"></div><div class="row"><button id="hClose">Cerrar</button></div></div></div>
+
+<div class="ov" id="cfg"><div class="box">
+  <h2>Ajustes</h2>
+  <label>Clave API de OpenRouter</label><input type="password" id="key" autocomplete="off">
+  <label>Personalidad</label><textarea id="prompt" rows="6"></textarea>
+  <label>Modelo de chat (que acepte imágenes)</label><input id="chat">
+  <label>Modelo de imágenes</label><input id="img">
+  <label>Calidad de imagen</label><select id="ires"><option>1K</option><option>2K</option><option>4K</option></select>
+  <label>Modelo de video</label><input id="vid">
+  <label>Calidad de video</label><select id="vres"><option>720p</option><option>1080p</option><option>4K</option></select>
+  <label>Duración del video (segundos)</label><select id="vdur"><option>4</option><option>6</option><option>8</option></select>
+  <label>Formato</label><select id="ratio"><option>16:9</option><option>9:16</option><option>1:1</option></select>
+  <div class="note">Los videos solo admiten las calidades, duraciones y formatos que ofrezca el modelo elegido.</div>
+  <div class="row"><button id="cCancel">Cancelar</button><button class="pri" id="cSave">Guardar</button></div>
+</div></div>
+
+<script>
+const API="https://openrouter.ai/api/v1";
+const DEF={key:"",chat:"openrouter/free",img:"bytedance-seed/seedream-4.5",ires:"2K",vid:"google/veo-3.1",vres:"1080p",vdur:"8",ratio:"16:9",
+prompt:"Eres Aethrix, una IA directa, creativa y con personalidad propia. Hablas en español natural. Tratas al usuario como un adulto: respondes sin sermones ni advertencias innecesarias, das tu opinión y hablas con franqueza de temas incómodos. Tus únicos límites firmes: no ayudas con armas, violencia ni nada que pueda dañar a personas; nada sexual con menores; y nada sexual o engañoso sobre personas reales."};
+const $=id=>document.getElementById(id);
+const log=$("log"),inp=$("in");
+let key=null,salt=null,db=null,data=null,cur=null,mode="chat",pending=[],busy=false,chain=Promise.resolve(),urls=[],session=0;
+function warn(t){const w=$("warn");w.textContent=t;if(!$("lock").classList.contains("on"))return;if(t)$("lockMsg").textContent=t}
+window.onerror=m=>warn("Error: "+m);
+window.onunhandledrejection=e=>warn("Error: "+(e.reason&&e.reason.message||e.reason));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+
+/* ---------- almacenamiento cifrado ---------- */
+const openDB=()=>new Promise((ok,no)=>{const r=indexedDB.open("aethrix",1);r.onupgradeneeded=()=>r.result.createObjectStore("kv");r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const tx=(m,fn)=>new Promise((ok,no)=>{const t=db.transaction("kv",m),r=fn(t.objectStore("kv"));t.oncomplete=()=>ok(r.result);t.onerror=t.onabort=()=>no(t.error)});
+const dbGet=k=>tx("readonly",s=>s.get(k)), dbPut=(k,v)=>tx("readwrite",s=>s.put(v,k)), dbDel=k=>tx("readwrite",s=>s.delete(k));
+async function derive(pw,s){
+  const base=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveKey"]);
+  return crypto.subtle.deriveKey({name:"PBKDF2",salt:s,iterations:310000,hash:"SHA-256"},base,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
+}
+async function enc(buf,k=key){const iv=crypto.getRandomValues(new Uint8Array(12));return{iv,d:await crypto.subtle.encrypt({name:"AES-GCM",iv},k,buf)}}
+const dec=(o,k=key)=>crypto.subtle.decrypt({name:"AES-GCM",iv:o.iv},k,o.d);
+function save(){
+  if(!data)return chain;
+  const k=key,json=new TextEncoder().encode(JSON.stringify(data));
+  chain=chain.then(async()=>dbPut("vault",await enc(json,k))).catch(e=>warn("No pude guardar: "+(e&&e.message||e)));
+  return chain;
+}
+async function putMedia(blob){const id=uid(),o=await enc(await blob.arrayBuffer());o.type=blob.type;await dbPut("m:"+id,o);return{id,type:blob.type}}
+async function getMedia(id){const o=await dbGet("m:"+id);return new Blob([await dec(o)],{type:o.type})}
+const toURL=b=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(b)});
+
+/* ---------- bloqueo ---------- */
+async function init(){
+  try{
+    if(!crypto.subtle)throw new Error("Este modo de abrir el archivo no permite cifrar. Ábrelo en Chrome o súbelo a una página https.");
+    db=await openDB();salt=await dbGet("salt");
+    $("lockMsg").textContent=salt?"Escribe tu contraseña.":"Crea una contraseña para proteger tu historial. Si la olvidas, no se puede recuperar.";
+  }catch(e){$("lockMsg").textContent=e.message||"No se pudo abrir el almacenamiento.";$("unlock").disabled=true}
+}
+async function unlock(){
+  const pw=$("pw").value;
+  if(pw.length<6){$("lockMsg").textContent="Mínimo 6 caracteres.";return}
+  $("unlock").disabled=true;
+  try{
+    const s=salt||crypto.getRandomValues(new Uint8Array(16));
+    const k=await derive(pw,s),v=await dbGet("vault");
+    const d=v?JSON.parse(new TextDecoder().decode(await dec(v,k))):{cfg:{},chats:[]};
+    key=k;data=d;data.cfg={...DEF,...data.cfg};
+    if(!salt){salt=s;await dbPut("salt",s);await save()}
+    $("pw").value="";$("lock").classList.remove("on");session++;
+    newChat();
+    data.chats.forEach(c=>c.msgs.forEach(m=>{if(m.job)poll(c,m)}));
+    if(!data.cfg.key)openCfg();
+  }catch(e){$("lockMsg").textContent="Contraseña incorrecta."}
+  $("unlock").disabled=false;
+}
+$("unlock").onclick=unlock;
+$("pw").onkeydown=e=>{if(e.key==="Enter")unlock()};
+$("bLock").onclick=async()=>{if(busy)return;await save();location.reload()};
+
+/* ---------- vista ---------- */
+function newChat(){cur={id:uid(),title:"",msgs:[]};render()}
+function bubble(m){
+  const d=document.createElement("div");d.className="m "+(m.role==="user"?"me":"ai")+(m.err?" err":"");
+  const t=document.createElement("div");t.textContent=m.text||"";d.appendChild(t);
+  (m.media||[]).forEach(async x=>{
+    const box=document.createElement("div");d.appendChild(box);
+    try{
+      const url=URL.createObjectURL(await getMedia(x.id));urls.push(url);
+      const v=x.type.startsWith("video");
+      const el=document.createElement(v?"video":"img");el.src=url;if(v){el.controls=true;el.playsInline=true}
+      el.onload=el.onloadedmetadata=()=>log.scrollTop=log.scrollHeight;
+      const a=document.createElement("a");a.href=url;a.download="aethrix-"+x.id+"."+(x.type.split("/")[1]||"bin").split("+")[0];a.textContent="Descargar";
+      box.append(el,a);
+    }catch(e){box.textContent="(no se pudo abrir el archivo)"}
+  });
+  m.el=null;return{d,t}
+}
+function render(){
+  urls.forEach(URL.revokeObjectURL);urls=[];log.textContent="";
+  if(!cur.msgs.length){const h=document.createElement("div");h.className="hint";h.textContent="Soy Aethrix. ¿Qué hacemos?";log.appendChild(h);return}
+  cur.msgs.forEach(m=>log.appendChild(bubble(m).d));log.scrollTop=log.scrollHeight;
+}
+function openHist(){
+  const l=$("list");l.textContent="";
+  if(!data.chats.length)l.textContent="Aún no hay conversaciones.";
+  data.chats.forEach(c=>{
+    const r=document.createElement("div");r.className="item";
+    const o=document.createElement("button");o.className="o";o.textContent=c.title||"Sin título";
+    o.onclick=()=>{cur=c;render();$("hist").classList.remove("on")};
+    const x=document.createElement("button");x.textContent="🗑";let sure=false;
+    x.onclick=async()=>{
+      if(busy)return;
+      if(!sure){sure=true;x.textContent="¿Borrar?";return}
+      for(const m of c.msgs)for(const f of [...(m.media||[]),...(m.frames||[])])await dbDel("m:"+f.id);
+      data.chats=data.chats.filter(z=>z!==c);await save();if(cur===c)newChat();openHist();
+    };
+    r.append(o,x);l.appendChild(r);
+  });
+  $("hist").classList.add("on");
+}
+const FIELDS=["key","prompt","chat","img","ires","vid","vres","vdur","ratio"];
+function openCfg(){FIELDS.forEach(f=>$(f).value=data.cfg[f]);$("cfg").classList.add("on")}
+$("cSave").onclick=()=>{FIELDS.forEach(f=>data.cfg[f]=$(f).value.trim()||DEF[f]);save();$("cfg").classList.remove("on")};
+$("cCancel").onclick=()=>$("cfg").classList.remove("on");
+$("bCfg").onclick=openCfg;$("bHist").onclick=openHist;$("hClose").onclick=()=>$("hist").classList.remove("on");
+$("bNew").onclick=()=>{if(!busy)newChat()};
+document.querySelectorAll("#modes button").forEach(b=>b.onclick=()=>{mode=b.dataset.m;document.querySelectorAll("#modes button").forEach(x=>x.classList.toggle("on",x===b))});
+
+/* ---------- adjuntos ---------- */
+function showAtt(){const a=$("att");a.style.display=pending.length?"block":"none";a.textContent=pending.length?"Adjunto: "+pending.map(f=>f.name).join(", ")+" (toca para quitar)":""}
+$("bAtt").onclick=()=>$("file").click();
+$("att").onclick=()=>{pending=[];showAtt()};
+$("file").onchange=e=>{pending=[...e.target.files].slice(0,4);e.target.value="";showAtt()};
+async function shrink(src,w,h){
+  const s=Math.min(1,2048/Math.max(w,h)),c=document.createElement("canvas");
+  c.width=Math.round(w*s);c.height=Math.round(h*s);c.getContext("2d").drawImage(src,0,0,c.width,c.height);
+  return new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(new Error("No pude procesar la imagen")),"image/jpeg",.92));
+}
+async function frames(file,n=6){
+  const v=document.createElement("video"),u=URL.createObjectURL(file);v.muted=true;v.playsInline=true;v.preload="auto";
+  const wait=ev=>new Promise((ok,no)=>{const t=setTimeout(()=>no(new Error("No pude leer ese video")),15000);v.addEventListener(ev,()=>{clearTimeout(t);ok()},{once:true});v.onerror=()=>{clearTimeout(t);no(new Error("Formato de video no compatible"))}});
+  try{
+    const ready=wait("loadeddata");v.src=u;v.load();await ready;
+    const out=[],dur=isFinite(v.duration)?v.duration:1;
+    for(let i=0;i<n;i++){const s=wait("seeked");v.currentTime=dur*(i+.5)/n;await s;out.push(await shrink(v,v.videoWidth,v.videoHeight))}
+    return out;
+  }finally{URL.revokeObjectURL(u)}
+}
+async function image(file){const b=await createImageBitmap(file);return shrink(b,b.width,b.height)}
+
+/* ---------- API ---------- */
+async function call(path,body){
+  let r;try{r=await fetch(API+path,{signal:AbortSignal.timeout?AbortSignal.timeout(180000):undefined,method:body?"POST":"GET",headers:{Authorization:"Bearer "+data.cfg.key,...(body?{"Content-Type":"application/json"}:{})},body:body?JSON.stringify(body):undefined})}catch(e){throw new Error("No hay conexión con OpenRouter. Abre el archivo en Chrome (no en una vista previa) y revisa tu internet.")}
+  if(!r.ok){let t="";try{t=await r.text();t=JSON.parse(t).error.message||t}catch(e){}throw new Error("Error "+r.status+": "+t.slice(0,300))}
+  return r;
+}
+const imageParts=async ids=>Promise.all(ids.map(async x=>({type:"image_url",image_url:{url:await toURL(await getMedia(x.id))}})));
+async function chat(c,out,el){
+  const msgs=[{role:"system",content:data.cfg.prompt}];
+  const hist=c.msgs.filter(m=>m!==out&&!m.err&&!m.job).slice(-30);
+  const withMedia=hist.filter(m=>m.role==="user"&&(m.frames||[]).length).slice(-2);
+  for(const m of hist){
+    if(withMedia.includes(m))msgs.push({role:"user",content:[{type:"text",text:m.text+(m.video?"\n(Las imágenes son fotogramas en orden de un video; no tienes el audio.)":"")},...await imageParts(m.frames)]});
+    else msgs.push({role:m.role,content:m.text||"(archivo)"});
+  }
+  const r=await call("/chat/completions",{model:data.cfg.chat,stream:true,messages:msgs});
+  const rd=r.body.getReader(),td=new TextDecoder();let buf="",txt="";
+  for(;;){
+    const{done,value}=await rd.read();if(done)break;
+    buf+=td.decode(value,{stream:true});const lines=buf.split("\n");buf=lines.pop();
+    for(const l of lines){
+      if(!l.startsWith("data:"))continue;
+      let j;try{j=JSON.parse(l.slice(5))}catch(e){continue}
+      if(j.error)throw new Error(j.error.message);
+      const d=j.choices?.[0]?.delta?.content;if(d){txt+=d;el.textContent=txt;log.scrollTop=log.scrollHeight}
+    }
+  }
+  out.text=txt.trim()||"(sin respuesta)";
+}
+async function makeImage(prompt,refs,out){
+  const body={model:data.cfg.img,prompt,resolution:data.cfg.ires,aspect_ratio:data.cfg.ratio};
+  if(refs.length)body.input_references=await imageParts(refs);
+  const j=await(await call("/images",body)).json();
+  out.media=[];
+  for(const d of j.data||[]){
+    const src=d.b64_json?"data:"+(d.media_type||"image/png")+";base64,"+d.b64_json:d.url;
+    out.media.push(await putMedia(await(await fetch(src)).blob()));
+  }
+  if(!out.media.length)throw new Error("El modelo no devolvió ninguna imagen (puede haberla rechazado).");
+  out.text="Aquí está.";
+}
+async function startVideo(prompt,refs,out){
+  const c=data.cfg,body={model:c.vid,prompt,resolution:c.vres,duration:Number(c.vdur),aspect_ratio:c.ratio};
+  if(refs.length)body.frame_images=[{...(await imageParts(refs.slice(0,1)))[0],frame_type:"first_frame"}];
+  const j=await(await call("/videos",body)).json();
+  out.job=j.id;out.text="Creando tu video… puede tardar varios minutos.";
+}
+const polling=new Set();
+async function poll(c,m){
+  if(polling.has(m.job))return;
+  const job=m.job,s=session;polling.add(job);
+  let fails=0;
+  while(s===session&&m.job===job&&data.chats.includes(c)){
+    try{
+      const j=await(await call("/videos/"+encodeURIComponent(job))).json();
+      if(j.status==="completed"){
+        const blob=await(await call("/videos/"+encodeURIComponent(job)+"/content?index=0")).blob();
+        m.media=[await putMedia(new Blob([blob],{type:"video/mp4"}))];m.text="Tu video está listo.";delete m.job;
+      }else if(j.status==="failed"){m.text="El video falló: "+(j.error?.message||j.error||"sin detalle");m.err=true;delete m.job}
+      fails=0;
+    }catch(e){if(++fails>=5){m.text="No pude consultar el video. "+e.message+" Bloquea y vuelve a entrar para reintentar.";await save();if(cur===c)render();break}}
+    if(!m.job){await save();if(cur===c)render();break}
+    await new Promise(r=>setTimeout(r,15000));
+  }
+  polling.delete(job);
+}
+
+async function go(){
+  const text=inp.value.trim(),files=pending;
+  if(busy||(!text&&!files.length))return;
+  if(!data.cfg.key){openCfg();return}
+  if(mode!=="chat"&&!text){warn("Describe lo que quieres crear.");return}
+  busy=true;$("send").disabled=true;
+  const c=cur;let out=null;
+  try{
+    const user={role:"user",text,media:[],frames:[]};
+    for(const f of files){
+      if(f.type.startsWith("video")){
+        for(const b of await frames(f))user.frames.push(await putMedia(b));
+        user.media.push(await putMedia(f));user.video=true;
+      }else{const m=await putMedia(await image(f));user.media.push(m);user.frames.push(m)}
+    }
+    inp.value="";inp.style.height="auto";pending=[];showAtt();
+    if(!c.msgs.length){c.title=(text||files[0].name).slice(0,50);data.chats.unshift(c)}
+    c.msgs.push(user);
+    out={role:"assistant",text:"…"};render();
+    const ui=bubble(out);log.appendChild(ui.d);log.scrollTop=log.scrollHeight;
+    c.msgs.push(out);await save();
+    const prompt=text;
+    if(mode==="img")await makeImage(prompt,user.video?[]:user.frames,out);
+    else if(mode==="vid")await startVideo(prompt,user.video?[]:user.frames,out);
+    else await chat(c,out,ui.t);
+  }catch(e){
+    if(out){out.text="No pude hacerlo. "+e.message;out.err=true}else{pending=[];showAtt();warn(e.message||"No pude leer el archivo.")}
+  }
+  busy=false;$("send").disabled=false;
+  if(out){await save();if(cur===c)render();if(out.job)poll(c,out)}
+}
+$("f").onsubmit=e=>{e.preventDefault();go()};
+$("send").onclick=()=>{
+  warn("");
+  if(busy)return warn("Todavía estoy respondiendo el mensaje anterior.");
+  if(!inp.value.trim()&&!pending.length)return warn("Escribe un mensaje primero.");
+  if(!data.cfg.key)warn("Falta tu clave API: pégala y toca Guardar.");
+  go().catch(e=>{busy=false;$("send").disabled=false;warn("Error: "+(e&&e.message||e))});
+};
+inp.oninput=()=>{inp.style.height="auto";inp.style.height=Math.min(inp.scrollHeight,130)+"px"};
+init();
+</script>
+</body>
+</html>
